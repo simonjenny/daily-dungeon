@@ -207,7 +207,7 @@ func loadLocation() (*time.Location, error) {
 }
 
 // quietCharmLog: wish/bubbletea loggen Fehler über charm.land/log als Klartext. Das geht als JSON
-// auf stdout; "error writing to screen: EOF" ist nur ein Client, der die Verbindung schliesst
+// auf stdout; "bubbletea: error writing to screen / flushing update: EOF" ist nur ein Client, der die Verbindung schliesst
 // (session_end steht ohnehin im Log) und wird verworfen.
 // ponytail: Schlüssel heisst hier "msg", nicht "event" wie bei unseren Logs.
 func quietCharmLog() {
@@ -219,7 +219,7 @@ func quietCharmLog() {
 type dropClientEOF struct{ w *os.File }
 
 func (d dropClientEOF) Write(p []byte) (int, error) {
-	if strings.Contains(string(p), "error writing to screen") && strings.Contains(string(p), "EOF") {
+	if m := string(p); strings.Contains(m, "bubbletea:") && strings.HasSuffix(strings.TrimSpace(m), `EOF"}`) {
 		return len(p), nil
 	}
 	return d.w.Write(p)
