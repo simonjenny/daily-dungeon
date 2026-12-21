@@ -53,6 +53,10 @@ services:
 networks:
   front:
     driver: bridge
+    # Festes Subnetz, damit die Egress-Sperre (docs/DEPLOY.md, DOCKER-USER) darauf zeigen kann.
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16
     driver_opts:
       # Kein NAT nach aussen: eingehende Verbindungen (Portmapping) funktionieren,
       # ausgehende Pakete des Containers haben keine routbare Absenderadresse.

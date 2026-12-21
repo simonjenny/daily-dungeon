@@ -59,14 +59,30 @@ docker compose -f compose.yml -f compose.gvisor.yml up -d
 | Bridge ohne Masquerade | Container kann keine Verbindungen ins Internet aufbauen |
 | Healthcheck `server --healthcheck` | kein Shell nötig |
 
-**Egress zusätzlich per Firewall sperren** (Verteidigung in der Tiefe, falls jemand das Netzwerk ändert):
+**Egress zusätzlich per Firewall sperren** (Verteidigung in der Tiefe, falls jemand das Netzwerk ändert).
+Das Netz hat ein festes Subnetz (`172.29.0.0/16` in `compose.yml`). Die Regel verwirft neue Verbindungen *aus* diesem Netz;
+Antworten auf eingehende Spielerverbindungen (ESTABLISHED) bleiben erlaubt. Als systemd-Unit, damit sie nach jedem Reboot
+und Docker-Neustart gesetzt wird (`/etc/systemd/system/dungeon-egress.service`):
 
-```sh
-# Antworten auf eingehende Verbindungen erlauben, neue ausgehende des Containernetzes verwerfen
-iptables -I DOCKER-USER -s <Subnetz des Netzes dungeon_front> -m conntrack --ctstate NEW -j DROP
+```ini
+[Unit]
+Description=Dungeon: ausgehende Verbindungen des Containernetzes sperren
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "iptables -C DOCKER-USER -s 172.29.0.0/16 -m conntrack --ctstate NEW -j DROP 2>/dev/null || iptables -I DOCKER-USER -s 172.29.0.0/16 -m conntrack --ctstate NEW -j DROP"
+ExecStop=/bin/sh -c "iptables -D DOCKER-USER -s 172.29.0.0/16 -m conntrack --ctstate NEW -j DROP 2>/dev/null || true"
+
+[Install]
+WantedBy=multi-user.target
 ```
 
-Subnetz: `docker network inspect dungeon_front`. Die Regel muss persistent sein (z. B. `iptables-persistent`/nftables).
+`systemctl enable --now dungeon-egress`. Test: `docker run --rm --network dungeon_front busybox:stable wget -T 4 -qO- http://1.1.1.1`
+muss fehlschlagen, und `iptables -L DOCKER-USER -n -v` zeigt steigende Paketzähler bei DROP.
 
 **Strengeres Seccomp (optional):** Das Docker-Standardprofil ist bewusst nicht ersetzt. Ein eigenes Allowlist-Profil
 (`security_opt: seccomp=./seccomp.json`) lässt sich mit `strace -c -f` unter Last erheben. Ein zu enges Profil
