@@ -9,6 +9,12 @@ Erstes Spiel: **Daily Dungeon**, ein Dungeon pro Tag, ein Versuch pro SSH-Schlü
 - Ohne Schlüssel kommst du als Gast hinein (unbegrenzte Versuche, keine Rangliste, nichts wird gespeichert).
 - Sicherheit und Threat Model: [docs/SECURITY.md](docs/SECURITY.md). Betrieb: [docs/DEPLOY.md](docs/DEPLOY.md).
 
+## Online spielen
+
+```sh
+ssh -p 2222 dungeon.b65.ch
+```
+
 ## Lokal ausprobieren
 
 ```sh
@@ -41,3 +47,7 @@ staticcheck ./... && govulncheck ./...
 | `internal/game/daily` | Daily Dungeon: Generator, Regeln, Oberfläche |
 
 Neues Spiel = Typ mit `Title()` und `New(Player, w, h) tea.Model` (siehe `game.Module`) und Eintrag in `cmd/server/main.go`.
+
+## Lizenz
+
+[MIT](LICENSE)
