@@ -3,12 +3,15 @@
 # distroless-static-Image ohne Shell, ohne Paketmanager, ohne libc.
 ARG GO_VERSION=1.27
 
-FROM golang:${GO_VERSION} AS build
+# Läuft immer auf der Build-Plattform und kreuzkompiliert: arm64 ohne QEMU-Emulation (Minuten schneller).
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY . .
-RUN CGO_ENABLED=0 GOFLAGS=-trimpath go build -ldflags="-s -w" -o /out/server ./cmd/server \
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOFLAGS=-trimpath go build -ldflags="-s -w" -o /out/server ./cmd/server \
  && mkdir /out/data
 
 FROM gcr.io/distroless/static-debian12:nonroot
