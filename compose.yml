@@ -1,4 +1,4 @@
-# Gehärtetes Deployment, siehe docs/DEPLOY.md. Auf dem Server genügen dieses File und secrets/seed_salt:
+# Gehärtetes Deployment, siehe docs/DEPLOY.md. Auf dem Server genügen dieses File und .env:
 #   docker compose up -d
 # Mit gVisor zusätzlich: docker compose -f compose.yml -f compose.gvisor.yml up -d
 name: dungeon
@@ -24,10 +24,8 @@ services:
 
     volumes:
       - dungeon-data:/data             # Host-Key + SQLite (einziger beschreibbarer Ort)
-    secrets:
-      - seed_salt
     environment:
-      DUNGEON_SEED_SALT_FILE: /run/secrets/seed_salt
+      DUNGEON_SEED_SALT: ${DUNGEON_SEED_SALT:?in .env setzen, siehe docs/DEPLOY.md}
       DUNGEON_TZ: Europe/Zurich
       DUNGEON_LOG_LEVEL: info
 
@@ -63,7 +61,3 @@ networks:
 
 volumes:
   dungeon-data:
-
-secrets:
-  seed_salt:
-    file: ./secrets/seed_salt
