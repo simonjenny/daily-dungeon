@@ -3,6 +3,8 @@
 Ein Terminal-RPG, das man per `ssh` spielt. Eigener, gehärteter SSH-Server in Go (kein sshd, keine Shell).
 Erstes Spiel: **Daily Dungeon**, ein Dungeon pro Tag, ein Versuch pro SSH-Schlüssel, Permadeath, Rangliste, Grabsteine mit Botschaft.
 
+![Daily Dungeon: Ego-Perspektive mit Heldenporträt, Gegner und Minikarte im Seitenpanel](docs/screenshot.png)
+
 - Dein SSH-Schlüssel (SHA256-Fingerprint) ist deine Identität, es gibt keine Passwörter.
 - Ohne Schlüssel kommst du als Gast hinein (unbegrenzte Versuche, keine Rangliste, nichts wird gespeichert).
 - Sicherheit und Threat Model: [docs/SECURITY.md](docs/SECURITY.md). Betrieb: [docs/DEPLOY.md](docs/DEPLOY.md).
