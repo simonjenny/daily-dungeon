@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	charmlog "charm.land/log/v2"
 	"charm.land/ssh"
 
 	"b65/dungeon/internal/game"
@@ -112,6 +113,7 @@ func main() {
 		},
 	}))
 	cfg.Log = log
+	quietCharmLog()
 
 	salt, err := loadSalt()
 	if err != nil {
@@ -197,4 +199,23 @@ func loadLocation() (*time.Location, error) {
 		return nil, fmt.Errorf("DUNGEON_TZ %q: %w", name, err)
 	}
 	return loc, nil
+}
+
+// quietCharmLog: wish/bubbletea loggen Fehler über charm.land/log als Klartext. Das geht als JSON
+// auf stdout; "error writing to screen: EOF" ist nur ein Client, der die Verbindung schliesst
+// (session_end steht ohnehin im Log) und wird verworfen.
+// ponytail: Schlüssel heisst hier "msg", nicht "event" wie bei unseren Logs.
+func quietCharmLog() {
+	charmlog.SetFormatter(charmlog.JSONFormatter)
+	charmlog.SetReportTimestamp(true)
+	charmlog.SetOutput(dropClientEOF{os.Stdout})
+}
+
+type dropClientEOF struct{ w *os.File }
+
+func (d dropClientEOF) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), "error writing to screen") && strings.Contains(string(p), "EOF") {
+		return len(p), nil
+	}
+	return d.w.Write(p)
 }
