@@ -1,4 +1,4 @@
-deploy/secrets
+secrets
 *.db
 *.db-wal
 *.db-shm
@@ -7,3 +7,5 @@ data/
 .git
 .claude
 docs
+.github
+compose*.yml

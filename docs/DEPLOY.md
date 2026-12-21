@@ -1,22 +1,22 @@
 # Deployment
 
-Ziel: `ssh play.<domain>` auf Port 22, der Spielserver ist der einzige Dienst auf diesem Port.
+Ziel: `ssh -p 2222 play.<domain>`. Der Spielserver lauscht auf Port 2222 (Host und Container).
 Es gibt keinen System-sshd für Spieler, keine Shell und keinen ForceCommand.
 
 ## 1. Voraussetzungen
 
 - Linux-Host mit Docker (Compose v2). Optional: gVisor (`runsc`).
 - DNS: `play.<domain>` zeigt auf den Host.
-- Der **Admin-sshd des Hosts muss von Port 22 weg** (z. B. 2200) und nur über VPN erreichbar sein (siehe Abschnitt 5).
+- Der Admin-sshd des Hosts bleibt auf seinem eigenen Port und möglichst nur über VPN erreichbar (siehe Abschnitt 5).
 
 ## 2. Geheimnisse
 
 Der Seed-Salt macht die Tagesdungeons unvorhersagbar. Er ist Pflicht, hat keinen Default und wird nie geloggt.
 
 ```sh
-mkdir -p deploy/secrets
-go run ./cmd/server --gen-salt > deploy/secrets/seed_salt
-sudo chown 65532:65532 deploy/secrets/seed_salt && sudo chmod 0400 deploy/secrets/seed_salt
+mkdir -p secrets
+docker run --rm ghcr.io/simonjenny/daily-dungeon:latest --gen-salt > secrets/seed_salt
+sudo chown 65532:65532 secrets/seed_salt && sudo chmod 0400 secrets/seed_salt
 ```
 
 Den Salt zusätzlich sicher sichern (Passwortmanager). Wird er ersetzt, ändern sich alle künftigen Dungeons
@@ -28,26 +28,25 @@ Auch das Volume sichern, sonst warnen SSH-Clients nach einem Neuaufbau vor einem
 
 Das Image baut GitHub Actions (`.github/workflows/image.yml`) und veröffentlicht es als `ghcr.io/simonjenny/daily-dungeon`
 (`latest`, `sha-<commit>`, bei Tag `v1.2.3` auch `1.2.3`; amd64 + arm64, mit SBOM und Provenance).
-Der Server zieht es nur: `docker compose pull && docker compose up -d`. Auf dem Server liegen nur `compose.yml`, `deploy/` und `deploy/secrets/seed_salt`.
+Der Server zieht es nur: `docker compose pull && docker compose up -d`. Auf dem Server liegen nur zwei Dateien: `compose.yml` und `secrets/seed_salt`.
 
 **Einmalig:** GitHub → Profil → Packages → `daily-dungeon` → Package settings → Change visibility → **Public**
 (neue Pakete sind zuerst privat; die Umstellung geht nur im Web).
 
 ```sh
-docker compose -f deploy/docker-compose.yml up -d
-docker compose -f deploy/docker-compose.yml ps        # Status "healthy"
-docker compose -f deploy/docker-compose.yml logs -f   # JSON-Logs
-ssh -t play.<domain>                                  # Test
+docker compose up -d
+docker compose ps        # Status "healthy"
+docker compose logs -f   # JSON-Logs
+ssh -t -p 2222 play.<domain>                          # Test
 ```
 
 Mit gVisor (zusätzliche Isolation, der Container spricht nicht direkt mit dem Host-Kernel):
 
 ```sh
 # /etc/docker/daemon.json: {"runtimes": {"runsc": {"path": "/usr/local/bin/runsc"}}}, danach Docker neu starten
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.gvisor.yml up -d
+docker compose -f compose.yml -f compose.gvisor.yml up -d
 ```
 
-Für einen anderen Host-Port: `DUNGEON_PUBLISH=2222 docker compose ... up -d`.
 
 ## 4. Was das Compose-File absichert
 
@@ -71,7 +70,7 @@ iptables -I DOCKER-USER -s <Subnetz des Netzes dungeon_front> -m conntrack --cts
 Subnetz: `docker network inspect dungeon_front`. Die Regel muss persistent sein (z. B. `iptables-persistent`/nftables).
 
 **Strengeres Seccomp (optional):** Das Docker-Standardprofil ist bewusst nicht ersetzt. Ein eigenes Allowlist-Profil
-(`security_opt: seccomp=./deploy/seccomp.json`) lässt sich mit `strace -c -f` unter Last erheben. Ein zu enges Profil
+(`security_opt: seccomp=./seccomp.json`) lässt sich mit `strace -c -f` unter Last erheben. Ein zu enges Profil
 bringt den Go-Runtime zum Absturz, daher nur mit Test unter gVisor/Last einführen.
 
 ## 5. Admin-Zugang (nur Dokumentation)
@@ -86,7 +85,7 @@ PasswordAuthentication no
 PermitRootLogin no
 ```
 
-Firewall: öffentlich nur TCP 22 (Spiel) offen. 2200 nur auf dem VPN-Interface.
+Firewall: öffentlich nur TCP 2222 (Spiel) offen. Der Admin-Port nur auf dem VPN-Interface.
 
 ## 6. Konfiguration (Umgebungsvariablen)
 

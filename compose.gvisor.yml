@@ -1,6 +1,6 @@
 # Override: Container läuft unter gVisor (runsc) statt direkt auf dem Host-Kernel.
 # Voraussetzung: runsc ist installiert und in /etc/docker/daemon.json als Runtime "runsc" eingetragen.
-#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.gvisor.yml up -d
+#   docker compose -f compose.yml -f compose.gvisor.yml up -d
 services:
   dungeon:
     runtime: runsc

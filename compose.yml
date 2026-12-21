@@ -1,4 +1,69 @@
-# Einstiegspunkt im Projektroot: `docker compose up -d`
-# Die eigentliche (gehärtete) Konfiguration steht in deploy/docker-compose.yml.
-include:
-  - deploy/docker-compose.yml
+# Gehärtetes Deployment, siehe docs/DEPLOY.md. Auf dem Server genügen dieses File und secrets/seed_salt:
+#   docker compose up -d
+# Mit gVisor zusätzlich: docker compose -f compose.yml -f compose.gvisor.yml up -d
+name: dungeon
+
+services:
+  dungeon:
+    # Fertiges Image aus GitHub Actions (öffentlich); der Server baut nichts selbst.
+    # Feste Version statt latest: DUNGEON_IMAGE=ghcr.io/simonjenny/daily-dungeon:sha-abc1234
+    image: ${DUNGEON_IMAGE:-ghcr.io/simonjenny/daily-dungeon:latest}
+    pull_policy: always
+    restart: unless-stopped
+
+    # Port 2222 auf dem Host und im Container (der Prozess läuft ohne Rechte).
+    ports:
+      - "2222:2222"
+
+    user: "65532:65532"
+    read_only: true                    # Root-Dateisystem schreibgeschützt
+    cap_drop: [ALL]                    # keine Linux-Capabilities (Port 2222 braucht keine)
+    security_opt:
+      - no-new-privileges:true
+      # Seccomp: Docker-Standardprofil ist aktiv (kein "unconfined"). Strenger: docs/DEPLOY.md.
+
+    volumes:
+      - dungeon-data:/data             # Host-Key + SQLite (einziger beschreibbarer Ort)
+    secrets:
+      - seed_salt
+    environment:
+      DUNGEON_SEED_SALT_FILE: /run/secrets/seed_salt
+      DUNGEON_TZ: Europe/Zurich
+      DUNGEON_LOG_LEVEL: info
+
+    # Ressourcen-Limits
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 1.0
+    pids_limit: 256
+    ulimits:
+      nofile: { soft: 2048, hard: 2048 }
+
+    healthcheck:
+      test: ["CMD", "/server", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+    networks: [front]
+
+networks:
+  front:
+    driver: bridge
+    driver_opts:
+      # Kein NAT nach aussen: eingehende Verbindungen (Portmapping) funktionieren,
+      # ausgehende Pakete des Containers haben keine routbare Absenderadresse.
+      # Zusätzlich empfohlen: DOCKER-USER-Firewallregel, siehe docs/DEPLOY.md.
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  dungeon-data:
+
+secrets:
+  seed_salt:
+    file: ./secrets/seed_salt
