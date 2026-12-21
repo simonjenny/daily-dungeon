@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -66,6 +67,10 @@ func loadConfig() (sshserver.Config, slog.Level, error) {
 	l.f64("DUNGEON_HANDSHAKE_RATE", &c.HandshakeRate)
 	l.f64("DUNGEON_HANDSHAKE_BURST", &c.HandshakeBurst)
 	l.int("DUNGEON_MAX_AUTH_TRIES", &c.MaxAuthTries)
+	l.int("DUNGEON_STRIKE_LIMIT", &c.StrikeLimit)
+	l.dur("DUNGEON_STRIKE_WINDOW", &c.StrikeWindow)
+	l.get("DUNGEON_BAN_STEPS", func(v string) (err error) { c.BanSteps, err = parseDurations(v); return })
+	l.get("DUNGEON_ALLOW_IPS", func(v string) (err error) { c.AllowIPs, err = parsePrefixes(v); return })
 	l.dur("DUNGEON_HANDSHAKE_TIMEOUT", &c.HandshakeTimeout)
 	l.dur("DUNGEON_IDLE_TIMEOUT", &c.IdleTimeout)
 	l.dur("DUNGEON_MAX_SESSION", &c.MaxSession)
@@ -218,4 +223,40 @@ func (d dropClientEOF) Write(p []byte) (int, error) {
 		return len(p), nil
 	}
 	return d.w.Write(p)
+}
+
+// parseDurations liest eine Komma-Liste wie "15m,6h,24h"; leer schaltet Sperren aus.
+func parseDurations(v string) ([]time.Duration, error) {
+	var out []time.Duration
+	for _, f := range strings.Split(v, ",") {
+		if f = strings.TrimSpace(f); f == "" {
+			continue
+		}
+		d, err := time.ParseDuration(f)
+		if err != nil || d <= 0 {
+			return nil, fmt.Errorf("ungültige Dauer %q", f)
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// parsePrefixes liest eine Komma-Liste aus IPs oder CIDRs ("203.0.113.7,2001:db8::/48").
+func parsePrefixes(v string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, f := range strings.Split(v, ",") {
+		if f = strings.TrimSpace(f); f == "" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(f); err == nil {
+			out = append(out, p)
+			continue
+		}
+		a, err := netip.ParseAddr(f)
+		if err != nil {
+			return nil, fmt.Errorf("ungültige IP oder CIDR %q", f)
+		}
+		out = append(out, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
+	}
+	return out, nil
 }

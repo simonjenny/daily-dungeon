@@ -49,6 +49,14 @@ func New(cfg Config) (*Server, error) {
 			MaxConnsPerIP:  cfg.MaxConnsPerIP,
 			HandshakeRate:  cfg.HandshakeRate,
 			HandshakeBurst: cfg.HandshakeBurst,
+			StrikeLimit:    cfg.StrikeLimit,
+			StrikeWindow:   cfg.StrikeWindow,
+			BanSteps:       cfg.BanSteps,
+			Allow:          cfg.AllowIPs,
+			StrikeLoopback: cfg.StrikeLoopback,
+			OnBan: func(ip netip.Addr, reason string, d time.Duration, level int) {
+				cfg.Log.Warn("ip_banned", "ip", ip.String(), "reason", reason, "duration_s", int(d.Seconds()), "level", level)
+			},
 		}),
 	}
 	s.srv = &ssh.Server{
@@ -87,6 +95,7 @@ func New(cfg Config) (*Server, error) {
 		ConnectionFailedCallback: func(c net.Conn, err error) {
 			ip := addrIP(c.RemoteAddr())
 			s.log.Log(context.Background(), connLevel(ip), "handshake_failed", "ip", ip.String(), "err", trunc(err.Error()))
+			s.gate.Strike(ip, "handshake_failed")
 		},
 	}
 	return s, nil

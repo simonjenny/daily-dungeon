@@ -463,3 +463,62 @@ func TestConnLevel(t *testing.T) {
 		t.Fatal("Loopback (Healthcheck) muss Debug sein, alles andere Info")
 	}
 }
+
+func TestScannerGetsBannedAndPlayersDoNot(t *testing.T) {
+	e := startServer(t, func(c *Config) {
+		c.StrikeLoopback = true
+		c.StrikeLimit = 3
+		c.BanSteps = []time.Duration{time.Hour}
+	})
+	// Normale Spieler: pty, env (SendEnv), Shell, Disconnect. Das gibt nie einen Strike.
+	for i := range 8 {
+		cl := guest(t, e)
+		s := session(t, cl)
+		_ = s.Setenv("LANG", "C.UTF-8")
+		if err := s.RequestPty("xterm", 24, 80, nil); err != nil {
+			t.Fatalf("Spieler %d: %v", i, err)
+		}
+		if err := s.Shell(); err != nil {
+			t.Fatalf("Spieler %d: %v", i, err)
+		}
+		<-e.wins
+		_ = s.Close()
+		_ = cl.Close()
+	}
+	if strings.Contains(e.logs.String(), "ip_banned") {
+		t.Fatal("normale Spieler dürfen nicht gesperrt werden")
+	}
+	// Scanner: dreimal exec.
+	for range 3 {
+		cl := guest(t, e)
+		_ = session(t, cl).Run("uname -a")
+		_ = cl.Close()
+	}
+	wantLog(t, e, `"ip_banned"`, `"reason":"request:exec"`, `"level":1`)
+	// Die nächste Verbindung wird sofort geschlossen, ohne SSH-Banner.
+	c, err := net.Dial("tcp", e.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if n, err := c.Read(make([]byte, 8)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("gesperrte IP bekam Daten (%d) oder wurde nicht sofort getrennt: %v", n, err)
+	}
+}
+
+func TestFailedHandshakesBan(t *testing.T) {
+	e := startServer(t, func(c *Config) {
+		c.StrikeLoopback = true
+		c.StrikeLimit = 3
+		c.BanSteps = []time.Duration{time.Hour}
+	})
+	for range 3 { // TCP-Connect und gleich wieder zu, wie ein Port-Scanner
+		c, err := net.Dial("tcp", e.addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = c.Close()
+	}
+	wantLog(t, e, `"ip_banned"`, `"reason":"handshake_failed"`)
+}

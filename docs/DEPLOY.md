@@ -115,6 +115,9 @@ Ungültige Werte sind ein Startfehler (Exit 2), nie ein stilles Weiterlaufen.
 | `DUNGEON_DB` | `/data/dungeon.db` | SQLite-Datei |
 | `DUNGEON_MAX_CONNS` / `_MAX_CONNS_PER_IP` | 500 / 5 | gleichzeitige Verbindungen |
 | `DUNGEON_HANDSHAKE_RATE` / `_BURST` | 0.5/s / 5 | Handshakes pro IP (IPv6 pro /64) |
+| `DUNGEON_STRIKE_LIMIT` / `_WINDOW` | 5 / 10m | Strikes im Fenster bis zur Sperre |
+| `DUNGEON_BAN_STEPS` | 15m,6h,24h | Sperrdauer je Rückfall (letzte Stufe gilt weiter). Leer = keine Sperren |
+| `DUNGEON_ALLOW_IPS` | leer | Nie sperren: IPs oder CIDRs, kommagetrennt (in `.env`, z.B. die eigene IP) |
 | `DUNGEON_MAX_AUTH_TRIES` | 6 | Auth-Versuche pro Verbindung |
 | `DUNGEON_HANDSHAKE_TIMEOUT` | 10s | Zeit bis Authentifizierung |
 | `DUNGEON_IDLE_TIMEOUT` | 10m | Inaktivität (Warnung 1 Min. vorher im Spiel) |

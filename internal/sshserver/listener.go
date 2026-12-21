@@ -2,11 +2,14 @@ package sshserver
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/netip"
 	"sync"
 	"time"
+
+	"b65/dungeon/internal/ratelimit"
 )
 
 // gateListener lässt Verbindungen erst nach dem Gate (Rate, Limits) durch.
@@ -26,7 +29,10 @@ func (l gateListener) Accept() (net.Conn, error) {
 		release, err := l.s.gate.Admit(ip)
 		if err != nil {
 			_ = c.Close()
-			l.s.logLimit(ip, err)
+			// Gesperrte IPs fliegen still raus: Die Sperre selbst steht im Log (ip_banned).
+			if !errors.Is(err, ratelimit.ErrBanned) {
+				l.s.logLimit(ip, err)
+			}
 			continue
 		}
 		l.s.log.Log(context.Background(), connLevel(ip), "connect", "ip", ip.String())

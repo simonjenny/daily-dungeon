@@ -28,6 +28,7 @@ services:
       DUNGEON_SEED_SALT: ${DUNGEON_SEED_SALT:?in .env setzen, siehe docs/DEPLOY.md}
       DUNGEON_TZ: Europe/Zurich
       DUNGEON_LOG_LEVEL: info
+      DUNGEON_ALLOW_IPS: ${DUNGEON_ALLOW_IPS:-}
 
     # Ressourcen-Limits
     mem_limit: 256m

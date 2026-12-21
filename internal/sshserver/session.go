@@ -70,6 +70,7 @@ func (s *Server) sessionHandler(srv *ssh.Server, conn *gossh.ServerConn, nc goss
 // rejectChannel lehnt jeden Channel-Typ ausser "session" ab und loggt ihn.
 func (s *Server) rejectChannel(_ *ssh.Server, conn *gossh.ServerConn, nc gossh.NewChannel, ctx ssh.Context) {
 	s.log.Warn("channel_rejected", "ip", addrIP(conn.RemoteAddr()).String(), "fp", Fingerprint(ctx), "type", trunc(nc.ChannelType()))
+	s.gate.Strike(addrIP(conn.RemoteAddr()), "channel:"+trunc(nc.ChannelType()))
 	_ = nc.Reject(gossh.Prohibited, "nicht erlaubt")
 }
 
@@ -78,6 +79,7 @@ func (s *Server) rejectGlobal(ctx ssh.Context, _ *ssh.Server, req *gossh.Request
 	// OpenSSH-Clients senden diese legitim, kein Scanner-Signal.
 	if req.Type != "keepalive@openssh.com" && req.Type != "no-more-sessions@openssh.com" {
 		s.log.Warn("request_rejected", "ip", addrIP(ctx.RemoteAddr()).String(), "fp", Fingerprint(ctx), "scope", "global", "type", trunc(req.Type))
+		s.gate.Strike(addrIP(ctx.RemoteAddr()), "global:"+trunc(req.Type))
 	}
 	return false, nil
 }
@@ -131,8 +133,14 @@ func (f *filteredChan) filter(reqs <-chan *gossh.Request, out chan<- *gossh.Requ
 			f.s.log.Warn("request_rejected", append(f.logAttrs(), "scope", "session", "type", trunc(req.Type), "reason", reason)...)
 		}
 		_ = req.Reply(false, nil)
+		// exec/subsystem sendet kein normaler Client ungefragt. env und Agent-Forwarding
+		// schon (SendEnv, ForwardAgent), die zählen deshalb nicht.
+		if req.Type == "exec" || req.Type == "subsystem" {
+			f.s.gate.Strike(addrIP(f.conn.RemoteAddr()), "request:"+req.Type)
+		}
 		if rejected == maxRejectsPerSession {
 			f.s.log.Warn("scanner_disconnect", f.logAttrs()...)
+			f.s.gate.Strike(addrIP(f.conn.RemoteAddr()), "request_flood")
 			_ = f.conn.Close()
 		}
 	}

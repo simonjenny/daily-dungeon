@@ -35,6 +35,7 @@ Nicht im Scope: Kompromittierung des Hosts über andere Dienste, physischer Zugr
 | MITM durch Host-Key-Wechsel | ed25519 Host-Key persistent (0600, Volume/Secret), Fingerprint in Doku veröffentlichen | Test: Neustart behält Key |
 | Banner-/Versions-Leak | Neutraler Server-Version-String | Test |
 | Pre-Auth-DoS (Handshake-Kosten) | Token-Bucket pro IP vor dem Handshake, globales und per-IP-Connection-Limit, Handshake-Timeout 10 s, max. 6 Auth-Versuche | Integrationstest |
+| Scanner und Wiederholungstäter | Strikes pro IP (IPv6 pro /64): fehlgeschlagener Handshake, `exec`/`subsystem`, fremde Channel-Typen, globale Requests, Rate-Limit-Verstoss, Request-Flut. 5 Strikes in 10 min führen zu einer Sperre von 15 min, dann 6 h, dann 24 h (Rückfall-Gedächtnis 24 h nach Ende der Sperre). Gesperrte IPs werden direkt nach `accept` ohne Banner getrennt. `env` und Agent-Forwarding zählen nicht (OpenSSH sendet sie von sich aus). Loopback und `DUNGEON_ALLOW_IPS` sind ausgenommen. Sperren leben im Speicher, die Tabelle bleibt begrenzt. Hinter NAT teilen sich Nutzer eine Sperre | Unit-Tests (Eskalation, Fenster, Ausnahmen, Tabellengrenze), Integrationstest (Scanner gesperrt, Spieler nie) |
 | Slowloris / hängende Sessions | Handshake-, Idle- (10 min) und Maximaldauer-Timeout (2 h) | Test mit verkürzten Timeouts |
 
 #### 3.1.1 Algorithmen
