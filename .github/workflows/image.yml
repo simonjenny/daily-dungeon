@@ -5,6 +5,7 @@ name: image
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "LICENSE", "docs/**"]
     tags: ["v*"]
   pull_request:          # nur Tests + Build, kein Push
   workflow_dispatch:
