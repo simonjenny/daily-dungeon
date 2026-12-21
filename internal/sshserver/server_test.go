@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,7 +79,7 @@ func startServer(t *testing.T, mutate func(*Config)) *env {
 	cfg.HostKeyPath = filepath.Join(t.TempDir(), "keys", "host")
 	cfg.HandshakeRate, cfg.HandshakeBurst = 1000, 1000
 	cfg.Handler = e.handler
-	cfg.Log = slog.New(slog.NewJSONHandler(e.logs, nil))
+	cfg.Log = slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug})) // Tests laufen über Loopback
 	if mutate != nil {
 		mutate(&cfg)
 	}
@@ -455,4 +456,10 @@ func TestPostQuantumKEX(t *testing.T) {
 		t.Fatalf("mlkem768x25519 nicht ausgehandelt: %v", err)
 	}
 	_ = c.Close()
+}
+
+func TestConnLevel(t *testing.T) {
+	if connLevel(netip.MustParseAddr("127.0.0.1")) != slog.LevelDebug || connLevel(netip.MustParseAddr("203.0.113.9")) != slog.LevelInfo {
+		t.Fatal("Loopback (Healthcheck) muss Debug sein, alles andere Info")
+	}
 }

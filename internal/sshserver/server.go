@@ -85,7 +85,8 @@ func New(cfg Config) (*Server, error) {
 		},
 		RequestHandlers: map[string]ssh.RequestHandler{"default": s.rejectGlobal},
 		ConnectionFailedCallback: func(c net.Conn, err error) {
-			s.log.Info("handshake_failed", "ip", addrIP(c.RemoteAddr()).String(), "err", trunc(err.Error()))
+			ip := addrIP(c.RemoteAddr())
+			s.log.Log(context.Background(), connLevel(ip), "handshake_failed", "ip", ip.String(), "err", trunc(err.Error()))
 		},
 	}
 	return s, nil

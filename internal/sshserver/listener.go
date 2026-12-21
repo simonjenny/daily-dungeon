@@ -1,6 +1,8 @@
 package sshserver
 
 import (
+	"context"
+	"log/slog"
 	"net"
 	"net/netip"
 	"sync"
@@ -27,7 +29,7 @@ func (l gateListener) Accept() (net.Conn, error) {
 			l.s.logLimit(ip, err)
 			continue
 		}
-		l.s.log.Info("connect", "ip", ip.String())
+		l.s.log.Log(context.Background(), connLevel(ip), "connect", "ip", ip.String())
 		return &gateConn{Conn: c, release: release, ip: ip, s: l.s, start: time.Now()}, nil
 	}
 }
@@ -45,9 +47,18 @@ func (c *gateConn) Close() error {
 	err := c.Conn.Close()
 	c.once.Do(func() {
 		c.release()
-		c.s.log.Info("disconnect", "ip", c.ip.String(), "duration_ms", time.Since(c.start).Milliseconds())
+		c.s.log.Log(context.Background(), connLevel(c.ip), "disconnect", "ip", c.ip.String(), "duration_ms", time.Since(c.start).Milliseconds())
 	})
 	return err
+}
+
+// connLevel: Verbindungen von Loopback sind der Healthcheck im Container (alle 30 s)
+// und gehören nicht in die Info-Logs. Echte Spieler kommen nie von 127.0.0.1.
+func connLevel(ip netip.Addr) slog.Level {
+	if ip.IsLoopback() {
+		return slog.LevelDebug
+	}
+	return slog.LevelInfo
 }
 
 func addrIP(a net.Addr) netip.Addr {
