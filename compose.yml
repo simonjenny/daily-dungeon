@@ -1,0 +1,4 @@
+# Einstiegspunkt im Projektroot: `docker compose up -d`
+# Die eigentliche (gehärtete) Konfiguration steht in deploy/docker-compose.yml.
+include:
+  - deploy/docker-compose.yml

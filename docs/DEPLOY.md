@@ -26,8 +26,15 @@ Auch das Volume sichern, sonst warnen SSH-Clients nach einem Neuaufbau vor einem
 
 ## 3. Start
 
+Das Image baut GitHub Actions (`.github/workflows/image.yml`) und veröffentlicht es als `ghcr.io/simonjenny/daily-dungeon`
+(`latest`, `sha-<commit>`, bei Tag `v1.2.3` auch `1.2.3`; amd64 + arm64, mit SBOM und Provenance).
+Der Server zieht es nur: `docker compose pull && docker compose up -d`. Auf dem Server liegen nur `compose.yml`, `deploy/` und `deploy/secrets/seed_salt`.
+
+**Einmalig:** GitHub → Profil → Packages → `daily-dungeon` → Package settings → Change visibility → **Public**
+(neue Pakete sind zuerst privat; die Umstellung geht nur im Web).
+
 ```sh
-docker compose -f deploy/docker-compose.yml up -d --build
+docker compose -f deploy/docker-compose.yml up -d
 docker compose -f deploy/docker-compose.yml ps        # Status "healthy"
 docker compose -f deploy/docker-compose.yml logs -f   # JSON-Logs
 ssh -t play.<domain>                                  # Test
@@ -37,7 +44,7 @@ Mit gVisor (zusätzliche Isolation, der Container spricht nicht direkt mit dem H
 
 ```sh
 # /etc/docker/daemon.json: {"runtimes": {"runsc": {"path": "/usr/local/bin/runsc"}}}, danach Docker neu starten
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.gvisor.yml up -d --build
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.gvisor.yml up -d
 ```
 
 Für einen anderen Host-Port: `DUNGEON_PUBLISH=2222 docker compose ... up -d`.
@@ -107,7 +114,7 @@ Ungültige Werte sind ein Startfehler (Exit 2), nie ein stilles Weiterlaufen.
 
 - **Logs:** JSON auf stdout (`event`, `ip`, `fp`, …). Wichtige Events: `connect`, `disconnect` (mit `duration_ms`), `session_start/end`,
   `request_rejected`, `channel_rejected`, `rate_limit`, `input_flood`, `scanner_disconnect`, `panic`. Spielerinhalte sind vor dem Loggen sanitisiert.
-- **Updates:** `docker compose ... up -d --build` trennt laufende Sitzungen hart (kein Drain). Ein offener Run wird dabei in der Regel
+- **Updates:** `docker compose ... up -d` trennt laufende Sitzungen hart (kein Drain). Ein offener Run wird dabei in der Regel
   als "Verbindung getrennt" abgeschlossen; wird der Prozess vorher beendet, bleibt er offen und zählt trotzdem als gespielt (die DB-Zeile existiert seit dem Start).
 - **Backup:** Volume `dungeon-data` (SQLite im WAL-Modus: besser `sqlite3 .backup` oder Container kurz stoppen).
 - **Schwachstellen:** vor jedem Release `govulncheck ./...`; Basis-Image regelmässig neu bauen (`--pull`).

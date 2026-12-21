@@ -66,6 +66,9 @@ func (e *env) handler(s ssh.Session) {
 	}()
 	_, _ = io.WriteString(s, "ready\r\n")
 	_, _ = io.Copy(io.Discard, s)
+	// Ein Client ohne Stdin sendet sofort EOF; die Session muss trotzdem offen bleiben,
+	// sonst schliesst der Server den Channel, bevor der Test seine Requests senden kann.
+	<-s.Context().Done()
 }
 
 func startServer(t *testing.T, mutate func(*Config)) *env {

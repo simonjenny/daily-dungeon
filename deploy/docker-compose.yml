@@ -1,15 +1,15 @@
 # Gehärtetes Deployment. Start (aus dem Projektordner):
 #   server --gen-salt > deploy/secrets/seed_salt     # einmalig, siehe docs/DEPLOY.md
-#   docker compose -f deploy/docker-compose.yml up -d --build
+#   docker compose -f deploy/docker-compose.yml up -d
 # Mit gVisor zusätzlich: -f deploy/docker-compose.gvisor.yml
 name: dungeon
 
 services:
   dungeon:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-    image: b65/dungeon:latest
+    # Fertiges Image aus GitHub Actions (öffentlich); der Server baut nichts selbst.
+    # Feste Version statt latest: DUNGEON_IMAGE=ghcr.io/simonjenny/daily-dungeon:sha-abc1234
+    image: ${DUNGEON_IMAGE:-ghcr.io/simonjenny/daily-dungeon:latest}
+    pull_policy: always
     restart: unless-stopped
 
     # Öffentlich: Port 22 auf dem Host -> 2222 im Container (der Prozess läuft ohne Rechte).
