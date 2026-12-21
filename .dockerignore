@@ -1,0 +1,9 @@
+deploy/secrets
+*.db
+*.db-wal
+*.db-shm
+host_ed25519*
+data/
+.git
+.claude
+docs
